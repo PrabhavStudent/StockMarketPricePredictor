@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stock Market Price Predictor</title> 
+    <style>
+        :root {
+  --primary-color: #1a73e8;
+  --secondary-color: #185abc;
+  --background-color: #f9f9f9;
+  --text-color: #202124;
+  --border-color: #dadce0;
+  --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-family);
+  background-color: var(--background-color);
+  color: var(--text-color);
+  line-height: 1.5;
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+}
+
+h1 {
+  color: var(--primary-color);
+  font-weight: 700;
+  font-size: 2.8rem;
+  margin-bottom: 25px;
+  text-align: center;
+}
+
+label {
+  font-size: 1.1rem;
+  margin-bottom: 8px;
+  display: block;
+  color: var(--text-color);
+}
+
+input[type="text"] {
+  padding: 10px 14px;
+  font-size: 1rem;
+  border: 1.5px solid var(--border-color);
+  border-radius: 6px;
+  width: 280px;
+  transition: border-color 0.3s ease;
+  outline: none;
+  margin-right: 12px;
+}
+
+input[type="text"]:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 6px rgba(26, 115, 232, 0.5);
+}
+
+button {
+  padding: 10px 28px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #fff;
+  background-color: var(--primary-color);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+}
+
+button:hover {
+  background-color: var(--secondary-color);
+}
+
+#stockChart, #predictionChart {
+  max-width: 1400px;
+  width: 90%;
+  height: 300px;
+  margin-top: 30px;
+  border: 1.5px solid var(--border-color);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  background-color: #fff;
+}
+
+#news {
+  margin-top: 40px;
+  max-width: 700px;
+  width: 100%;
+  background-color: #fff;
+  border: 1.5px solid var(--border-color);
+  border-radius: 10px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  color: var(--text-color);
+  min-height: 150px;
+}
+
+#news h2 {
+  color: var(--primary-color);
+  font-size: 1.8rem;
+  margin-bottom: 15px;
+  text-align: center;
+}
+
+#news ul {
+  list-style: none;
+  max-height: 300px;
+  overflow-y: auto;
+  padding-right: 10px;
+}
+
+#news li {
+  font-size: 1rem;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-color);
+  transition: background-color 0.3s ease;
+}
+
+#news li:hover {
+  background-color: var(--primary-color);
+  color: #fff;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  h1 {
+    font-size: 2rem;
+  }
+  input[type="text"] {
+    width: 100%;
+    margin-bottom: 10px;
+    margin-right: 0;
+  }
+  button {
+    width: 100%;
+  }
+  #news {
+    max-width: 100%;
+  }
+  #stockChart, #predictionChart {
+    max-width: 100%;
+    height: 300px;
+  }
+}
+
+/* Scrollbar styling for news */
+#news ul::-webkit-scrollbar {
+  width: 8px;
+}
+
+#news ul::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 10px;
+}
+
+#news ul::-webkit-scrollbar-thumb {
+  background: var(--primary-color);
+  border-radius: 10px;
+}
+
+#news ul::-webkit-scrollbar-thumb:hover {
+  background: var(--secondary-color);
+}
+
+/* Utility classes */
+.text-center {
+  text-align: center;
+}
+
+.mt-20 {
+  margin-top: 20px;
+}
+
+.mb-20 {
+  margin-bottom: 20px;
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <h1>Stock Market Price Predictor</h1>
+    <label for="ticker">Enter Stock Ticker (e.g. RELIANCE.NS):</label>
+    <input type="text" id="ticker" />
+    <button onclick="fetchData()">Get Data & Predict</button>
+    
+    <canvas id="stockChart"></canvas>
+    <div id="news"></div>
+    <h1>Stock Price Prediction(10 days)</h1>
+    <canvas id="predictionChart"></canvas>
+    
+    <script>
+        let stockChart = null;
+        let predictionChart = null;
+    
+        async function fetchData() {
+            const ticker = document.getElementById('ticker').value.trim();
+            if (!ticker) {
+                alert('Please enter a stock ticker.');
+                return;
+            }
+    
+            const stockResponse = await fetch(`/api/stock-data?ticker=${ticker}`);
+            const stockData = await stockResponse.json();
+            displayStockData(stockData);
+    
+            const newsResponse = await fetch('/api/news-sentiment');
+            const newsData = await newsResponse.json();
+            displayNewsSentiment(newsData);
+    
+            const predictionResponse = await fetch(`/api/predict?ticker=${ticker}`);
+            const predictionData = await predictionResponse.json();
+            displayPrediction(predictionData);
+        }
+    
+        function displayStockData(data) {
+            const ctx = document.getElementById('stockChart').getContext('2d');
+            if (stockChart) {
+                stockChart.destroy();
+            }
+            if (data.error) {
+                alert(data.error);
+                return;
+            }
+            const labels = data.stock_data.map(row => new Date(row.Date).toLocaleDateString());
+            const closePrices = data.stock_data.map(row => row.Close);
+    
+            stockChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Close Price',
+                        data: closePrices,
+                        borderColor: 'rgba(66, 133, 244, 1)',
+                        backgroundColor: 'rgba(66, 133, 244, 0.2)',
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        x: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: 'Date'
+                            }
+                        },
+                        y: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: 'Price'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    
+        function displayNewsSentiment(data) {
+            console.log("News sentiment data received:", data);
+            const container = document.getElementById('news');
+            let html = '<h2>Live Indian News Sentiment</h2><ul>';
+            data.news_sentiment.forEach(item => {
+                html += `<li><strong>${item.sentiment.label}</strong> (${(item.sentiment.score*100).toFixed(1)}%): ${item.headline}</li>`;
+            });
+            html += '</ul>';
+            container.innerHTML = html;
+        }
+    
+        function displayPrediction(data) {
+            const ctx = document.getElementById('predictionChart').getContext('2d');
+            if (predictionChart) {
+                predictionChart.destroy();
+            }
+            if (!data.predicted_prices || data.predicted_prices.length === 0) {
+                alert('No prediction data available.');
+                return;
+            }
+            const labels = data.predicted_prices.map((_, index) => `T+${index+1}`);
+            const prices = data.predicted_prices;
+    
+            predictionChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Predicted Price',
+                        data: prices,
+                        borderColor: 'rgba(234, 67, 53, 1)',
+                        backgroundColor: 'rgba(234, 67, 53, 0.2)',
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        x: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: 'Time Step'
+                            }
+                        },
+                        y: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: 'Price'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+    <script>
+        window.onload = fetchData;
+    </script>
+    </body>
+    </html>
+    
